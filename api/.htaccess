@@ -1,0 +1,14 @@
+RewriteEngine On
+
+# Bloquer l'accès direct aux dossiers sensibles
+RewriteRule ^config\.php - [F,L]
+RewriteRule ^helpers/ - [F,L]
+RewriteRule ^routes/ - [F,L]
+
+# Autoriser l'accès aux uploads PDF
+RewriteRule ^uploads/ - [L]
+
+# Router toutes les requêtes /api/* vers index.php
+RewriteCond %{REQUEST_FILENAME} !-f
+RewriteCond %{REQUEST_FILENAME} !-d
+RewriteRule ^(.*)$ index.php [QSA,L]

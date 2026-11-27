@@ -1,0 +1,1 @@
+mysql -u votre_user -p votre_base_de_donnees < journal_chantier.sql

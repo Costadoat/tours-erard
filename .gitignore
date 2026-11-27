@@ -1,0 +1,58 @@
+# --- Secrets (ne JAMAIS publier) ---
+.env
+.env.*
+!.env.example
+*.env
+!*.env.example
+
+# --- Copies de sauvegarde d’éditeur ---
+*~
+*.bak
+*.orig
+*.swp
+.DS_Store
+
+# --- Python ---
+__pycache__/
+*.py[cod]
+venv/
+.venv/
+myenv/
+*.sqlite3
+
+# --- Node / builds ---
+node_modules/
+dist/
+
+# --- Journaux ---
+*.log
+logs/
+
+# --- Tours Érard ---
+api/config.php
+uploads/*
+!uploads/.gitkeep
+api/uploads/**
+!api/uploads/*/
+!api/uploads/*/.gitkeep
+
+# --- Autres fichiers sensibles (où qu’ils soient) ---
+**/config.php
+**/local_settings.py
+credentials*.json
+token*.json
+*.pem
+*.key
+*.ovpn
+# Sauvegardes de base de données
+*.sql.gz
+*.dump
+dump*.sql
+
+# --- Tours Érard : anciens fichiers à la racine (déjà intégrés / déplacés dans public/) ---
+/journal_routes.php
+/journal_chantier.css
+/favicon.png
+/favicon.ico
+/manifest.json
+/uploads/
