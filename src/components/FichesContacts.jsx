@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
 import api from '../api/client';
 import { ligneExterne, nomExterne } from '../utils/crTexte';
+import { heureCourteFr, lireListes, sansReseau, sauverListes } from '../utils/brouillonLocal';
 import '../styles/contacts.css';
 
 export const ORG_TYPES = {
@@ -18,7 +19,9 @@ const ORG_VIDE = { nom: '', type: '', adresse: '', code_postal: '', ville: '', e
 const EXT_VIDE = { civilite: '', prenom: '', nom: '', fonction: '', organisation_id: '', email: '', telephone: '', mobile: '', notes: '' };
 
 const depuis = (vide, fiche) => Object.fromEntries(Object.keys(vide).map(k => [k, fiche?.[k] ?? '']));
-const erreur = (e) => e?.response?.data?.error || 'Erreur';
+const erreur = (e) => sansReseau(e)
+  ? 'Pas de connexion : la fiche n\'a pas été enregistrée. Notez le nom dans le texte et créez la fiche une fois connecté.'
+  : e?.response?.data?.error || 'Erreur';
 
 export function Modale({ titre, onClose, children, large }) {
   useEffect(() => {
@@ -171,11 +174,28 @@ export function ChoixPresents({ value, onChange, anciens = [] }) {
   const [modale, setModale] = useState(null); // { fiche } ou { fiche: null } pour une création
   const [error, setError] = useState('');
   const [charge, setCharge] = useState(false);
+  const [horsLigne, setHorsLigne] = useState(null); // date des listes gardées sur l'appareil
 
   useEffect(() => {
     Promise.all([api.get('/contacts/membres'), api.get('/contacts/externes'), api.get('/contacts/organisations')])
-      .then(([m, e, o]) => { setMembres(m.data); setExternes(e.data); setOrganisations(o.data); setCharge(true); })
-      .catch(e => setError(erreur(e)));
+      .then(([m, e, o]) => {
+        setMembres(m.data); setExternes(e.data); setOrganisations(o.data); setCharge(true);
+        // Garde les listes sur l'appareil, sans les coordonnées, pour cocher les présents hors réseau.
+        sauverListes({
+          membres: m.data,
+          externes: e.data.map(({ id, civilite, prenom, nom, fonction, organisation_id, organisation_nom }) => ({ id, civilite, prenom, nom, fonction, organisation_id, organisation_nom })),
+          organisations: o.data.map(({ id, nom, ville }) => ({ id, nom, ville })),
+        });
+      })
+      .catch(e => {
+        const gardees = sansReseau(e) && lireListes();
+        if (gardees) {
+          setMembres(gardees.membres || []); setExternes(gardees.externes || []); setOrganisations(gardees.organisations || []);
+          setCharge(true); setHorsLigne(gardees.sauve_le);
+        } else {
+          setError(sansReseau(e) ? 'Pas de connexion : la liste des membres et des fiches n\'a pas pu être chargée. Vous pouvez noter les présents dans le texte.' : erreur(e));
+        }
+      });
   }, []);
 
   const listeMembres = useMemo(() => {
@@ -210,6 +230,7 @@ export function ChoixPresents({ value, onChange, anciens = [] }) {
     <fieldset className="presents-choix">
       <legend>Présents</legend>
       {error && <p className="error">{error}</p>}
+      {horsLigne && <p className="presents-hors-ligne">Hors connexion : listes enregistrées sur cet appareil {heureCourteFr(horsLigne)}.</p>}
 
       <div className="presents-bloc">
         <div className="presents-bloc-tete">

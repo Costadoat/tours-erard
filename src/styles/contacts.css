@@ -111,3 +111,21 @@ body.modale-ouverte { overflow: hidden; }
 .contact-badge { font-size: .75rem; opacity: .7; }
 .muted { opacity: .6; }
 @media (max-width: 640px) { .contact-carte { flex-direction: column; } .contact-actions { flex-direction: row; align-items: center; } }
+
+/* ---------- Brouillon gardé sur l'appareil ---------- */
+.presents-hors-ligne { font-size: .85rem; margin: 0 0 .5rem; padding: .35rem .6rem; border-radius: 6px; background: #fff6e0; color: #6b5200; }
+.brouillon-etat { font-size: .85rem; opacity: .75; margin: .4rem 0 0; }
+.brouillon-etat--alerte { opacity: 1; color: #8a5a00; }
+.brouillon-bandeau {
+  display: flex; justify-content: space-between; align-items: center; gap: .75rem; flex-wrap: wrap;
+  padding: .7rem .9rem; margin-bottom: .8rem; border-radius: 8px; border: 1px solid #e3c66f; background: #fff8e1;
+}
+.brouillon-bandeau p { margin: 0; }
+.brouillon-bandeau-actions { display: flex; gap: .6rem; align-items: center; }
+.cr-brouillon-local { padding: 2px 8px; border-radius: 999px; background: #fff3cd; color: #6b5200; }
+
+/* Type / date / heure / salle : passent à la ligne sur téléphone */
+.cr-form .form-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 0 .8rem; }
+.cr-form .form-grid .field { min-width: 0; }
+.cr-form input, .cr-form select, .cr-form textarea { box-sizing: border-box; max-width: 100%; }
+.cr-form .form-grid input, .cr-form .form-grid select { width: 100%; }

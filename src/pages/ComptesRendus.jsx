@@ -4,6 +4,9 @@ import { useAuth } from '../contexts/AuthContext';
 import api from '../api/client';
 import { ChoixPresents } from '../components/FichesContacts';
 import { crBlocs, heureCourte, heureFr, ligneExterne } from '../utils/crTexte';
+import {
+  heureCourteFr, listerBrouillons, MSG_SANS_RESEAU, sansReseau, sauverBrouillon, supprimerBrouillon,
+} from '../utils/brouillonLocal';
 
 const CATEGORIES = {
   CR_réunion: 'Compte rendu du CS',
@@ -38,10 +41,50 @@ function Presents({ presents }) {
   );
 }
 
-function Formulaire({ initial, anciensMembres, onSubmit, onCancel, enEdition }) {
+/**
+ * Formulaire de rédaction / modification.
+ * reference : version enregistrée sur le site (sert à savoir s'il y a des changements à garder).
+ * initial   : ce qu'on affiche à l'ouverture (la référence, ou un brouillon repris).
+ * Le formulaire est sauvegardé sur l'appareil pendant la frappe : rien n'est perdu sans réseau.
+ */
+function Formulaire({ brouillonId, reference, initial, brouillonRepris, anciensMembres, onSubmit, onDone, onCancel, enEdition }) {
   const [form, setForm] = useState(initial);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const [sauveLe, setSauveLe] = useState(brouillonRepris || null);
+  const [stockageKO, setStockageKO] = useState(false);
+  const envoye = useRef(false);
+  const dernier = useRef(form);
+  dernier.current = form;
+  const modifie = (f) => JSON.stringify(f) !== JSON.stringify(reference);
+
+  // Sauvegarde sur l'appareil, une seconde après la dernière frappe.
+  useEffect(() => {
+    if (envoye.current) return;
+    if (!modifie(form)) { supprimerBrouillon(brouillonId); setSauveLe(null); return; }
+    const t = setTimeout(() => {
+      if (envoye.current) return;
+      const ok = sauverBrouillon(brouillonId, form);
+      setStockageKO(!ok);
+      if (ok) setSauveLe(new Date().toISOString());
+    }, 1000);
+    return () => clearTimeout(t);
+  }, [form]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Sauvegarde immédiate quand le téléphone passe à une autre appli, se verrouille ou ferme l'onglet.
+  useEffect(() => {
+    const flush = () => {
+      if (!envoye.current && modifie(dernier.current)) sauverBrouillon(brouillonId, dernier.current);
+    };
+    const visibilite = () => { if (document.visibilityState === 'hidden') flush(); };
+    window.addEventListener('pagehide', flush);
+    document.addEventListener('visibilitychange', visibilite);
+    return () => {
+      window.removeEventListener('pagehide', flush);
+      document.removeEventListener('visibilitychange', visibilite);
+      flush(); // on quitte la page du site sans enregistrer : on garde le brouillon
+    };
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const zone = useRef(null);
   const curseur = useRef(null);
   const estCR = form.categorie === 'CR_réunion';
@@ -59,8 +102,24 @@ function Formulaire({ initial, anciensMembres, onSubmit, onCancel, enEdition }) 
     setBusy(true); setError('');
     const data = { ...form, publier };
     if (!estCR) { data.membres = []; data.externes = []; data.heure_reunion = ''; data.salle = ''; }
-    try { await onSubmit(data); }
-    catch (e) { setError(e?.response?.data?.error || 'Erreur'); setBusy(false); }
+    let r;
+    try { r = await onSubmit(data); }
+    catch (e) {
+      if (sansReseau(e)) { sauverBrouillon(brouillonId, form); setSauveLe(new Date().toISOString()); }
+      setError(sansReseau(e) ? MSG_SANS_RESEAU : e?.response?.data?.error || 'Erreur');
+      setBusy(false);
+      return;
+    }
+    envoye.current = true;          // bien enregistré sur le site : le brouillon local n'est plus utile
+    supprimerBrouillon(brouillonId);
+    onDone(r);
+  };
+
+  const annuler = () => {
+    if (modifie(form) && !confirm('Abandonner ce texte ? Le brouillon gardé sur cet appareil sera supprimé.')) return;
+    envoye.current = true;
+    supprimerBrouillon(brouillonId);
+    onCancel();
   };
 
   /** Insère « ## » au début d'une nouvelle ligne, à l'endroit du curseur. */
@@ -132,8 +191,11 @@ function Formulaire({ initial, anciensMembres, onSubmit, onCancel, enEdition }) 
             </button>
           </>
         )}
-        <button type="button" className="link-btn" onClick={onCancel}>Annuler</button>
+        <button type="button" className="link-btn" onClick={annuler}>Annuler</button>
       </div>
+      {stockageKO
+        ? <p className="brouillon-etat brouillon-etat--alerte">⚠ La sauvegarde sur cet appareil est impossible (navigation privée ?). Ne fermez pas la page avant d'avoir enregistré.</p>
+        : sauveLe && <p className="brouillon-etat">✓ Brouillon sauvegardé sur cet appareil {heureCourteFr(sauveLe)} — il reste disponible même sans réseau.</p>}
       {!enEdition && <p className="action-hint">En privé, seuls les membres du conseil syndical le voient et peuvent le relire avant publication.</p>}
     </form>
   );
@@ -167,9 +229,22 @@ export default function ComptesRendus() {
   const [msg, setMsg] = useState('');
   const [ouverts, setOuverts] = useState({});
   const [pdfEnCours, setPdfEnCours] = useState(null);
+  const [locaux, setLocaux] = useState(() => (isCS ? listerBrouillons() : []));
+  const [chargeOK, setChargeOK] = useState(false);
+  const [horsLigne, setHorsLigne] = useState(false);
 
-  const load = () => api.get('/bulletins').then(r => setItems(r.data)).finally(() => setLoading(false));
+  const load = () => api.get('/bulletins')
+    .then(r => { setItems(r.data); setChargeOK(true); setHorsLigne(false); })
+    .catch(e => { if (sansReseau(e)) setHorsLigne(true); })
+    .finally(() => setLoading(false));
   useEffect(() => { load(); }, []);
+  const relireLocaux = () => setLocaux(isCS ? listerBrouillons() : []);
+  const brouillonNouveau = locaux.find(x => x.id === 'nouveau');
+  const brouillonDe = (id) => locaux.find(x => x.id === Number(id));
+  // Modifications gardées pour un compte rendu qui n'existe plus sur le site
+  const orphelins = chargeOK ? locaux.filter(x => x.id !== 'nouveau' && !items.some(b => Number(b.id) === x.id)) : [];
+  const [repriseOrphelin, setRepriseOrphelinState] = useState(null);
+  const setRepriseOrphelin = (o) => { setRepriseOrphelinState(o); if (o) setShowForm(true); };
 
   useEffect(() => {
     // Ouvre l'élément ciblé par un lien de notification (#cr-12)
@@ -195,18 +270,21 @@ export default function ComptesRendus() {
     const long = b.contenu.length > 600;
     const ouvert = ouverts[b.id] || !long;
     const presents = b.presents || { membres: [], externes: [] };
+    const local = brouillonDe(b.id);
     if (edit === b.id) {
+      const reference = {
+        titre: b.titre, contenu: b.contenu, categorie: b.categorie, date_reunion: b.date_reunion || '',
+        heure_reunion: heureCourte(b.heure_reunion), salle: b.salle || '',
+        membres: presents.membres.filter(m => m.user_id).map(m => Number(m.user_id)),
+        externes: presents.externes.map(e => Number(e.externe_id)),
+      };
       return (
-        <Formulaire key={b.id} enEdition
-          initial={{
-            titre: b.titre, contenu: b.contenu, categorie: b.categorie, date_reunion: b.date_reunion || '',
-            heure_reunion: heureCourte(b.heure_reunion), salle: b.salle || '',
-            membres: presents.membres.filter(m => m.user_id).map(m => Number(m.user_id)),
-            externes: presents.externes.map(e => Number(e.externe_id)),
-          }}
+        <Formulaire key={b.id} enEdition brouillonId={b.id} reference={reference}
+          initial={local?.form || reference} brouillonRepris={local?.sauve_le}
           anciensMembres={presents.membres}
-          onCancel={() => setEdit(null)}
-          onSubmit={async (f) => { const { publier, ...data } = f; const r = await api.patch(`/bulletins/${b.id}`, data); setEdit(null); flash(r.data.message); load(); }} />
+          onCancel={() => { setEdit(null); relireLocaux(); }}
+          onSubmit={(f) => { const { publier, ...data } = f; return api.patch(`/bulletins/${b.id}`, data); }}
+          onDone={(r) => { setEdit(null); relireLocaux(); flash(r.data.message); load(); }} />
       );
     }
     const reunion = [b.date_reunion && `Réunion du ${dateLongue(b.date_reunion)}`, b.heure_reunion && heureFr(b.heure_reunion), b.salle].filter(Boolean).join(' · ');
@@ -216,6 +294,7 @@ export default function ComptesRendus() {
         <div className="cr-card-head">
           <span className={`cat-badge cat-${b.categorie}`}>{CATEGORIES[b.categorie] || b.categorie}</span>
           {prive && <span className="cr-prive-badge">Privé · conseil syndical</span>}
+          {local && <span className="cr-brouillon-local">Modifications non envoyées sur cet appareil</span>}
           {reunion && <span className="cr-date">{reunion}</span>}
         </div>
         <h2 className="cr-titre">{b.titre}</h2>
@@ -242,7 +321,7 @@ export default function ComptesRendus() {
                 </button>
               )}
               {(user.role === 'admin' || Number(b.auteur_id) === Number(user.id)) && (
-                <button className="btn-secondary btn-sm" onClick={() => setEdit(b.id)}>Modifier</button>
+                <button className="btn-secondary btn-sm" onClick={() => setEdit(b.id)}>{local ? 'Reprendre la modification' : 'Modifier'}</button>
               )}
               {(user.role === 'admin' || (prive && Number(b.auteur_id) === Number(user.id))) && (
                 <button className="link-btn link-btn--danger" onClick={() => confirm('Supprimer définitivement ?') && act(() => api.delete(`/bulletins/${b.id}`))}>Supprimer</button>
@@ -270,10 +349,37 @@ export default function ComptesRendus() {
       </div>
 
       {msg && <div className="alert-success">✓ {msg}</div>}
+      {horsLigne && <div className="brouillon-bandeau"><p>Pas de connexion : la liste des comptes rendus n'a pas pu être chargée. Vous pouvez quand même rédiger, le texte est sauvegardé sur cet appareil.</p></div>}
+
+      {isCS && !showForm && brouillonNouveau && (
+        <div className="brouillon-bandeau">
+          <p><strong>Compte rendu non envoyé</strong> gardé sur cet appareil{brouillonNouveau.form.titre ? ` : « ${brouillonNouveau.form.titre} »` : ''} (sauvegardé {heureCourteFr(brouillonNouveau.sauve_le)}).</p>
+          <span className="brouillon-bandeau-actions">
+            <button className="btn-primary btn-sm" onClick={() => setShowForm(true)}>Reprendre</button>
+            <button className="link-btn link-btn--danger" onClick={() => { if (confirm('Supprimer définitivement ce brouillon ?')) { supprimerBrouillon('nouveau'); relireLocaux(); } }}>Supprimer</button>
+          </span>
+        </div>
+      )}
+      {isCS && !showForm && orphelins.map(o => (
+        <div key={o.id} className="brouillon-bandeau">
+          <p><strong>Modifications non envoyées</strong>{o.form.titre ? ` de « ${o.form.titre} »` : ''} : ce compte rendu n'existe plus sur le site.</p>
+          <span className="brouillon-bandeau-actions">
+            <button className="btn-primary btn-sm" onClick={() => setRepriseOrphelin(o)}>Reprendre comme nouveau</button>
+            <button className="link-btn link-btn--danger" onClick={() => { if (confirm('Supprimer définitivement ce brouillon ?')) { supprimerBrouillon(o.id); relireLocaux(); } }}>Supprimer</button>
+          </span>
+        </div>
+      ))}
 
       {showForm && (
-        <Formulaire initial={VIDE} onCancel={() => setShowForm(false)}
-          onSubmit={async (f) => { const r = await api.post('/bulletins', f); setShowForm(false); flash(r.data.message); load(); }} />
+        <Formulaire brouillonId="nouveau" reference={VIDE}
+          initial={repriseOrphelin?.form || brouillonNouveau?.form || VIDE}
+          brouillonRepris={repriseOrphelin?.sauve_le || brouillonNouveau?.sauve_le}
+          onCancel={() => { setShowForm(false); setRepriseOrphelin(null); relireLocaux(); }}
+          onSubmit={(f) => api.post('/bulletins', f)}
+          onDone={(r) => {
+            if (repriseOrphelin) supprimerBrouillon(repriseOrphelin.id);
+            setShowForm(false); setRepriseOrphelin(null); relireLocaux(); flash(r.data.message); load();
+          }} />
       )}
 
       {loading ? <p className="loading">Chargement…</p> : (
