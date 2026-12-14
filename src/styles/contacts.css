@@ -1,0 +1,113 @@
+/* Présents, fiches de contacts extérieurs et mise en forme des comptes rendus.
+   Les couleurs reprennent les variables du site quand elles existent, avec des valeurs de secours. */
+
+/* Les champs prennent toute la largeur de leur colonne, bordure et marge comprises */
+.presents-choix input, .presents-choix select, .fiche-form input, .fiche-form select, .fiche-form textarea,
+.contacts-recherche { box-sizing: border-box; max-width: 100%; }
+.fiche-form > .field select { width: 100%; }
+.fiche-grille .field { min-width: 0; }
+
+/* ---------- Texte du compte rendu (sections « ## ») ---------- */
+.cr-contenu--formate { white-space: normal; }
+.cr-contenu--formate p { margin: 0 0 .75em; }
+.cr-section-point {
+  font-size: 1.05rem; margin: 1.1em 0 .45em; padding-bottom: .25em;
+  border-bottom: 1px solid var(--border, #e2e2e2);
+}
+.cr-contenu--formate > .cr-section-point:first-child { margin-top: .2em; }
+.cr-section-num { opacity: .65; margin-right: .15em; }
+
+/* ---------- Présents (affichage) ---------- */
+.cr-presents {
+  margin: .6rem 0 1rem; padding: .6rem .85rem; border-left: 3px solid var(--accent, #8a7b5c);
+  background: var(--surface-2, rgba(0, 0, 0, .03)); font-size: .92rem; border-radius: 0 6px 6px 0;
+}
+.cr-presents p { margin: .15rem 0; }
+.cr-presents-titre { display: block; font-size: .75rem; letter-spacing: .06em; text-transform: uppercase; font-weight: 600; opacity: .7; margin-bottom: .2rem; }
+.cr-presents-groupe { font-weight: 600; }
+
+/* ---------- Formulaire : choix des présents ---------- */
+.presents-choix {
+  border: 1px solid var(--border, #ddd); border-radius: 8px; padding: .75rem 1rem 1rem; margin: 0 0 1rem;
+}
+.presents-choix legend { font-weight: 600; padding: 0 .35rem; }
+.presents-bloc + .presents-bloc { margin-top: 1rem; }
+.presents-bloc-tete { display: flex; justify-content: space-between; align-items: baseline; font-size: .9rem; font-weight: 600; margin-bottom: .45rem; }
+.presents-raccourcis { display: inline-flex; gap: .75rem; font-weight: normal; }
+.presents-membres { display: flex; flex-wrap: wrap; gap: .4rem; }
+.chip-check {
+  display: inline-flex; align-items: center; gap: .35rem; padding: .3rem .7rem; border-radius: 999px; cursor: pointer;
+  border: 1px solid var(--border, #ccc); font-size: .9rem; user-select: none; background: var(--surface, #fff);
+}
+.chip-check input { margin: 0; }
+.chip-check--on { border-color: var(--primary, #2f5d50); background: var(--primary-soft, rgba(47, 93, 80, .1)); font-weight: 600; }
+.chip-check small { font-weight: normal; opacity: .7; }
+
+.presents-externes { list-style: none; margin: 0 0 .6rem; padding: 0; }
+.presents-externes li {
+  display: flex; justify-content: space-between; align-items: center; gap: .75rem;
+  padding: .4rem .6rem; border: 1px solid var(--border, #e2e2e2); border-radius: 6px; margin-bottom: .35rem; font-size: .92rem;
+}
+.presents-externe-actions { display: inline-flex; gap: .8rem; flex-shrink: 0; }
+.presents-ajout { display: flex; gap: .5rem; align-items: flex-start; flex-wrap: wrap; }
+.presents-recherche { position: relative; flex: 1 1 260px; }
+.presents-recherche input { width: 100%; }
+.presents-suggestions {
+  position: absolute; z-index: 20; left: 0; right: 0; top: calc(100% + 2px); list-style: none; margin: 0; padding: .25rem 0;
+  background: var(--surface, #fff); border: 1px solid var(--border, #ccc); border-radius: 6px; box-shadow: 0 6px 20px rgba(0, 0, 0, .12);
+}
+.presents-suggestions button { display: block; width: 100%; text-align: left; padding: .45rem .7rem; background: none; border: 0; cursor: pointer; font: inherit; }
+.presents-suggestions button:hover, .presents-suggestions button:focus { background: var(--surface-2, #f2f2f2); }
+.presents-rien { margin: .3rem 0 0; font-size: .85rem; }
+
+.cr-contenu-label { display: flex; justify-content: space-between; align-items: center; margin-bottom: .3rem; }
+.cr-contenu-label label { margin: 0; }
+.cr-form code { background: var(--surface-2, #f1f1f1); padding: 0 .3em; border-radius: 3px; }
+
+/* ---------- Fenêtre modale ---------- */
+body.modale-ouverte { overflow: hidden; }
+.modale-fond {
+  position: fixed; inset: 0; z-index: 1000; background: rgba(20, 20, 20, .45);
+  display: flex; align-items: flex-start; justify-content: center; padding: 4vh 1rem; overflow-y: auto;
+}
+.modale {
+  background: var(--surface, #fff); color: inherit; border-radius: 10px; width: 100%; max-width: 520px;
+  padding: 1.1rem 1.3rem 1.3rem; box-shadow: 0 20px 60px rgba(0, 0, 0, .25);
+}
+.modale--large { max-width: 720px; }
+.modale-tete { display: flex; justify-content: space-between; align-items: center; margin-bottom: .6rem; }
+.modale-tete h2 { margin: 0; font-size: 1.2rem; }
+.modale-fermer { background: none; border: 0; font-size: 1.6rem; line-height: 1; cursor: pointer; opacity: .6; padding: 0 .2rem; }
+.modale-fermer:hover { opacity: 1; }
+
+/* ---------- Fiches ---------- */
+.fiche-sous-titre { font-size: .8rem; text-transform: uppercase; letter-spacing: .06em; opacity: .7; margin: 1rem 0 .5rem; }
+.fiche-form .fiche-sous-titre:first-of-type { margin-top: .2rem; }
+.fiche-grille { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .1rem .8rem; }
+.fiche-grille .field--large { grid-column: 1 / -1; }
+.fiche-grille .field input, .fiche-grille .field select, .fiche-grille .field textarea { width: 100%; }
+.fiche-encart { border-left: 3px solid var(--primary, #2f5d50); padding: .3rem 0 .1rem .8rem; margin: .2rem 0 .6rem; }
+@media (max-width: 640px) { .fiche-grille { grid-template-columns: 1fr; } }
+
+/* ---------- Page « Contacts extérieurs » ---------- */
+.page-header-actions { display: flex; gap: .5rem; flex-wrap: wrap; align-items: center; }
+.page-header-actions a.btn-secondary { text-decoration: none; }
+.contacts-barre { display: flex; justify-content: space-between; align-items: center; gap: 1rem; flex-wrap: wrap; margin-bottom: 1rem; }
+.contacts-barre .filter-tabs { margin: 0; }
+.contacts-recherche { max-width: 280px; width: 100%; }
+.contacts-liste { display: grid; gap: .7rem; }
+.contact-carte {
+  display: flex; justify-content: space-between; gap: 1rem; padding: .85rem 1rem;
+  border: 1px solid var(--border, #e2e2e2); border-radius: 8px; background: var(--surface, #fff);
+}
+.contact-principal h3 { margin: 0 0 .15rem; font-size: 1.05rem; }
+.contact-principal p { margin: .15rem 0; font-size: .92rem; }
+.contact-fonction { opacity: .8; }
+.contact-coord a { color: inherit; }
+.contact-notes { font-style: italic; opacity: .75; white-space: pre-line; }
+.contact-membres { opacity: .85; }
+.contact-type { font-size: .75rem; font-weight: normal; padding: .1rem .5rem; border-radius: 999px; background: var(--surface-2, #eee); margin-left: .35rem; vertical-align: middle; }
+.contact-actions { display: flex; flex-direction: column; align-items: flex-end; gap: .4rem; flex-shrink: 0; }
+.contact-badge { font-size: .75rem; opacity: .7; }
+.muted { opacity: .6; }
+@media (max-width: 640px) { .contact-carte { flex-direction: column; } .contact-actions { flex-direction: row; align-items: center; } }
