@@ -23,6 +23,7 @@ try {
         case 'commissions': require __DIR__ . '/routes/commissions.php'; break;
         case 'admin':       require __DIR__ . '/routes/admin.php';       break;
         case 'notifications': require __DIR__ . '/routes/notifications.php'; break;
+        case 'contacts':      require __DIR__ . '/routes/contacts.php';      break;
         case 'health':      json_response(['status' => 'ok']);           break;
         case 'uploads':
             // Accès direct désactivé : devis, factures et photos sont servis par

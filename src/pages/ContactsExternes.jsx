@@ -4,6 +4,7 @@ import api from '../api/client';
 import { FicheExterne, FicheOrganisation, Modale, ORG_TYPES } from '../components/FichesContacts';
 import { nomExterne } from '../utils/crTexte';
 
+
 const erreur = (e) => e?.response?.data?.error || 'Erreur';
 const parNom = (a, b) => (a.nom || '').localeCompare(b.nom || '', 'fr');
 

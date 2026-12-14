@@ -17,7 +17,10 @@ import MonCompte from './pages/MonCompte';
 import ValidationAnnonces from './pages/admin/ValidationAnnonces';
 import GestionUsers from './pages/admin/GestionUsers';
 import GestionCommissions from './pages/admin/GestionCommissions';
+import ContactsExternes from './pages/ContactsExternes';
 import './index.css';
+
+
 
 function PrivateRoute({ children, roles, check }) {
   const { user, loading } = useAuth();
@@ -65,6 +68,7 @@ export default function App() {
           <Route path="/admin/validation" element={<PrivateRoute roles={['admin']}><ValidationAnnonces /></PrivateRoute>} />
           <Route path="/admin/users" element={<PrivateRoute roles={['admin']}><GestionUsers /></PrivateRoute>} />
           <Route path="/admin/commissions" element={<PrivateRoute roles={['admin']}><GestionCommissions /></PrivateRoute>} />
+	  <Route path="/contacts-externes" element={<PrivateRouteroles={['admin', 'conseil_syndical']}><ContactsExternes /></PrivateRoute>} />
           <Route path="*" element={<Navigate to="/" />} />
         </Routes>
       </AuthProvider>
