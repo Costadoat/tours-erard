@@ -143,9 +143,13 @@ if ($method === 'POST' && !$id) {
 }
 
 // PATCH /api/bulletins/:id  { titre?, contenu?, categorie?, date_reunion?, heure_reunion?, salle?, membres?, externes? }
+// Seuls l'auteur et l'administrateur peuvent modifier un compte rendu.
 if ($method === 'PATCH' && $id && !$action) {
     require_role($user, $CS);
     $avant = bulletin_or_404($pdo, $id, true);
+    if ($user['role'] !== 'admin' && (int)$avant['auteur_id'] !== (int)$user['id']) {
+        error_response("Seuls l'auteur et l'administrateur peuvent modifier ce compte rendu", 403);
+    }
     $body = get_body();
     $set = []; $params = [];
     if (array_key_exists('titre', $body)) {

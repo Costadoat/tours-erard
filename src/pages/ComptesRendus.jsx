@@ -241,7 +241,9 @@ export default function ComptesRendus() {
                   Repasser en privé
                 </button>
               )}
-              <button className="btn-secondary btn-sm" onClick={() => setEdit(b.id)}>Modifier</button>
+              {(user.role === 'admin' || Number(b.auteur_id) === Number(user.id)) && (
+                <button className="btn-secondary btn-sm" onClick={() => setEdit(b.id)}>Modifier</button>
+              )}
               {(user.role === 'admin' || (prive && Number(b.auteur_id) === Number(user.id))) && (
                 <button className="link-btn link-btn--danger" onClick={() => confirm('Supprimer définitivement ?') && act(() => api.delete(`/bulletins/${b.id}`))}>Supprimer</button>
               )}
