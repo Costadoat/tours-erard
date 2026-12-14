@@ -68,7 +68,7 @@ export default function App() {
           <Route path="/admin/validation" element={<PrivateRoute roles={['admin']}><ValidationAnnonces /></PrivateRoute>} />
           <Route path="/admin/users" element={<PrivateRoute roles={['admin']}><GestionUsers /></PrivateRoute>} />
           <Route path="/admin/commissions" element={<PrivateRoute roles={['admin']}><GestionCommissions /></PrivateRoute>} />
-	  <Route path="/contacts-externes" element={<PrivateRouteroles={['admin', 'conseil_syndical']}><ContactsExternes /></PrivateRoute>} />
+	  <Route path="/contacts-externes" element={<PrivateRoute roles={['admin', 'conseil_syndical']}><ContactsExternes /></PrivateRoute>} />
           <Route path="*" element={<Navigate to="/" />} />
         </Routes>
       </AuthProvider>
