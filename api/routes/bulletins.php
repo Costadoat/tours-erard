@@ -41,10 +41,28 @@ function bulletin_salle($v): ?string {
     return $v === '' ? null : mb_substr($v, 0, 150);
 }
 
-/** Retire ce que les résidents ne doivent pas voir (l'auteur). */
+/** Retire ce que les résidents ne doivent pas voir (l'auteur, le suivi de relecture). */
 function bulletin_pour(array $b, bool $is_cs): array {
-    if (!$is_cs) unset($b['auteur_id'], $b['auteur_nom'], $b['auteur_prenom']);
+    if (!$is_cs) unset($b['auteur_id'], $b['auteur_nom'], $b['auteur_prenom'], $b['relecture_annoncee_at'],
+                       $b['relecture_annoncee_par'], $b['relecture_nb_envois'], $b['relecture_par_nom'], $b['relecture_par_prenom']);
     return $b;
+}
+
+/** Email « compte rendu à relire » envoyé à chaque membre du conseil (un email par personne). */
+function mail_relecture(array $dest, array $b, string $expediteur): bool {
+    $e = fn($s) => htmlspecialchars((string)$s, ENT_QUOTES, 'UTF-8');
+    $lien = FRONTEND_URL . '/comptes-rendus#cr-' . (int)$b['id'];
+    $reunion = $b['date_reunion'] ? ' de la réunion du ' . cr_date_fr($b['date_reunion']) : '';
+    $contenu = "<p>Bonjour <strong>{$e($dest['prenom'])}</strong>,</p>
+        <p>Le compte rendu{$e($reunion)} est disponible sur le site, <strong>en version privée</strong>
+           (visible seulement par le conseil syndical), pour relecture avant publication.</p>
+        <p style='color:#888;font-size:0.85rem'>Envoyé par {$e($expediteur)}</p>";
+    $html = function_exists('mail_travaux_layout')
+        ? mail_travaux_layout($b['titre'], $contenu, 'Relire le compte rendu', $lien,
+              "Vous recevez cet email en tant que membre du conseil syndical.")
+        : "<div style='font-family:sans-serif;max-width:560px;margin:0 auto'><h2>{$e($b['titre'])}</h2>$contenu
+           <p><a href='{$e($lien)}'>Relire le compte rendu</a></p></div>";
+    return send_mail($dest['email'], 'À relire : ' . $b['titre'], $html);
 }
 
 /** Présents envoyés par le formulaire : { membres: [ids], externes: [ids] } (facultatif). */
@@ -84,8 +102,10 @@ function notifier_cs_brouillon(PDO $pdo, array $auteur, int $bulletin_id, string
 
 // GET /api/bulletins — publiés pour tous ; brouillons en plus pour le CS (avec les présents)
 if ($method === 'GET' && !$id) {
-    $sql = "SELECT b.*, u.nom AS auteur_nom, u.prenom AS auteur_prenom
-            FROM bulletins b LEFT JOIN users u ON b.auteur_id = u.id";
+    $sql = "SELECT b.*, u.nom AS auteur_nom, u.prenom AS auteur_prenom,
+                   r.nom AS relecture_par_nom, r.prenom AS relecture_par_prenom
+            FROM bulletins b LEFT JOIN users u ON b.auteur_id = u.id
+            LEFT JOIN users r ON b.relecture_annoncee_par = r.id";
     if (!$is_cs) $sql .= " WHERE b.visibilite = 'residents'";
     else $pdo->prepare("UPDATE notifications SET lu = 1 WHERE user_id = ? AND type = 'cr_brouillon' AND lu = 0")->execute([$user['id']]);
     $sql .= " ORDER BY (b.visibilite = 'cs') DESC, COALESCE(b.date_reunion, b.publie_at, b.created_at) DESC, b.id DESC";
@@ -181,6 +201,41 @@ if ($method === 'PATCH' && $id && !$action) {
     bulletin_presences_body($pdo, (int)$id, $body);
     $pdo->commit();
     json_response(['message' => 'Modifications enregistrées']);
+}
+
+// POST /api/bulletins/:id/annoncer-relecture — email aux membres du conseil : « version privée à relire »
+// (auteur ou administrateur, compte rendu encore privé ; peut être renvoyé)
+if ($method === 'POST' && $id && $action === 'annoncer-relecture') {
+    require_role($user, $CS);
+    $b = bulletin_or_404($pdo, $id, true);
+    if ($user['role'] !== 'admin' && (int)$b['auteur_id'] !== (int)$user['id']) {
+        error_response("Seuls l'auteur et l'administrateur peuvent annoncer ce compte rendu", 403);
+    }
+    if ($b['visibilite'] !== 'cs') error_response('Ce compte rendu est déjà publié', 409);
+
+    $stmt = $pdo->prepare("SELECT id, prenom, nom, email, notif_relecture FROM users
+                           WHERE role IN ('admin', 'conseil_syndical') AND statut = 'actif' AND id <> ?");
+    $stmt->execute([$user['id']]);
+    $tous = $stmt->fetchAll();
+    $membres = array_values(array_filter($tous, fn($m) => (int)$m['notif_relecture'] === 1));
+    $desabonnes = count($tous) - count($membres);
+    if (!$tous) error_response("Aucun autre membre actif du conseil syndical à prévenir", 409);
+    if (!$membres) error_response("Tous les autres membres du conseil ont désactivé ces emails (réglage dans « Mon compte »)", 409);
+
+    $expediteur = trim($user['prenom'] . ' ' . $user['nom']);
+    $ok = 0; $echecs = [];
+    foreach ($membres as $m) {
+        if (mail_relecture($m, $b, $expediteur)) $ok++;
+        else $echecs[] = trim($m['prenom'] . ' ' . $m['nom']);
+    }
+    if ($ok === 0) error_response("Aucun email n'a pu être envoyé : vérifiez la configuration d'envoi des emails du serveur", 502);
+
+    $pdo->prepare('UPDATE bulletins SET relecture_annoncee_at = ?, relecture_annoncee_par = ?, relecture_nb_envois = relecture_nb_envois + 1 WHERE id = ?')
+        ->execute([date('Y-m-d H:i:s'), $user['id'], $id]);
+    $msg = "Annonce envoyée à $ok membre" . ($ok > 1 ? 's' : '') . ' du conseil syndical';
+    if ($desabonnes) $msg .= " ($desabonnes ne reçoi" . ($desabonnes > 1 ? 'vent' : 't') . ' pas ces emails, ' . ($desabonnes > 1 ? 'à leur' : 'à sa') . ' demande)';
+    if ($echecs) $msg .= ' — échec pour : ' . implode(', ', $echecs);
+    json_response(['message' => $msg, 'envoyes' => $ok, 'echecs' => $echecs, 'desabonnes' => $desabonnes]);
 }
 
 // PATCH /api/bulletins/:id/publier — rend visible à tous les résidents connectés

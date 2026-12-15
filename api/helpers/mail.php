@@ -12,7 +12,12 @@ function send_mail(string $to, string $subject, string $html): bool {
     return mail($to, $encoded_subject, $html, $headers);
 }
 
+/** Échappe un texte saisi par un utilisateur avant de l'insérer dans un email HTML. */
+function mail_e($s): string { return htmlspecialchars((string)$s, ENT_QUOTES, 'UTF-8'); }
+
 function mail_validation_code(array $user): void {
+    $email = $user['email'];
+    $user = array_map('mail_e', $user);
     $html = "
     <div style='font-family:sans-serif;max-width:500px;margin:0 auto'>
         <h2 style='color:#111'>Bienvenue sur le site des Tours Érard !</h2>
@@ -26,10 +31,11 @@ function mail_validation_code(array $user): void {
         <hr style='border:none;border-top:1px solid #e5e5e5;margin:1.5rem 0'>
         <p style='color:#aaa;font-size:0.8rem'>Tours Érard · 11–15 rue Érard, 75012 Paris</p>
     </div>";
-    send_mail($user['email'], 'Tours Érard — Votre code d\'activation', $html);
+    send_mail($email, 'Tours Érard — Votre code d\'activation', $html);
 }
 
 function mail_nouvel_inscrit(array $user, array $admins): void {
+    $user = array_map('mail_e', $user);
     $html = "
     <div style='font-family:sans-serif;max-width:500px;margin:0 auto'>
         <h2 style='color:#111'>Nouvelle inscription à valider</h2>
@@ -52,6 +58,8 @@ function mail_nouvel_inscrit(array $user, array $admins): void {
 }
 
 function mail_compte_valide(array $user): void {
+    $email = $user['email'];
+    $user = array_map('mail_e', $user);
     $html = "
     <div style='font-family:sans-serif;max-width:500px;margin:0 auto'>
         <h2 style='color:#111'>Votre compte est activé !</h2>
@@ -65,7 +73,7 @@ function mail_compte_valide(array $user): void {
         <hr style='border:none;border-top:1px solid #e5e5e5;margin:1.5rem 0'>
         <p style='color:#aaa;font-size:0.8rem'>Tours Érard · 11–15 rue Érard, 75012 Paris</p>
     </div>";
-    send_mail($user['email'], 'Tours Érard — Votre compte est activé', $html);
+    send_mail($email, 'Tours Érard — Votre compte est activé', $html);
 }
 
 function mail_nouveau_bulletin(array $bulletin, array $abonnes): void {

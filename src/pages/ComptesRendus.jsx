@@ -17,6 +17,12 @@ const VIDE = { titre: '', contenu: '', categorie: 'CR_réunion', date_reunion: '
 
 const dateFr = (s, opts = { day: 'numeric', month: 'long', year: 'numeric' }) =>
   s ? new Date(s.length === 10 ? s + 'T00:00:00' : s.replace(' ', 'T')).toLocaleDateString('fr-FR', opts) : '';
+/** « le 15 décembre à 18 h 05 » */
+const dateHeureFr = (s) => {
+  if (!s) return '';
+  const d = new Date(s.replace(' ', 'T'));
+  return `le ${d.toLocaleDateString('fr-FR', { day: 'numeric', month: 'long' })} à ${d.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' }).replace(':', ' h ')}`;
+};
 const dateLongue = (s) => dateFr(s, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
 
 /** Texte du compte rendu : les lignes « ## » deviennent des titres de section numérotés. */
@@ -260,6 +266,16 @@ export default function ComptesRendus() {
     try { const r = await fn(); flash(r.data.message); await load(); }
     catch (e) { alert(e?.response?.data?.error || 'Erreur'); }
   };
+  const [annonceEnCours, setAnnonceEnCours] = useState(null);
+  const annoncer = async (b) => {
+    const question = b.relecture_annoncee_at
+      ? `Un email a déjà été envoyé ${dateHeureFr(b.relecture_annoncee_at)}. Le renvoyer à tous les membres du conseil syndical ?`
+      : 'Envoyer un email aux membres du conseil syndical pour leur annoncer que ce compte rendu est à relire ?';
+    if (!confirm(question)) return;
+    setAnnonceEnCours(b.id);
+    await act(() => api.post(`/bulletins/${b.id}/annoncer-relecture`));
+    setAnnonceEnCours(null);
+  };
   const pdf = async (b) => { setPdfEnCours(b.id); await telechargerPdf(b); setPdfEnCours(null); };
 
   const brouillons = items.filter(b => b.visibilite === 'cs');
@@ -287,6 +303,7 @@ export default function ComptesRendus() {
           onDone={(r) => { setEdit(null); relireLocaux(); flash(r.data.message); load(); }} />
       );
     }
+    const peutModifier = user.role === 'admin' || Number(b.auteur_id) === Number(user.id);
     const reunion = [b.date_reunion && `Réunion du ${dateLongue(b.date_reunion)}`, b.heure_reunion && heureFr(b.heure_reunion), b.salle].filter(Boolean).join(' · ');
     const date = prive ? `rédigé le ${dateFr(b.created_at)}` : `publié le ${dateFr(b.publie_at || b.created_at)}`;
     return (
@@ -311,6 +328,21 @@ export default function ComptesRendus() {
           </button>
           {isCS && (
             <>
+              {prive && peutModifier && (
+                <button className={`btn-sm btn-annonce ${b.relecture_annoncee_at ? 'btn-annonce--fait' : ''}`}
+                  disabled={annonceEnCours === b.id} onClick={() => annoncer(b)}
+                  title={b.relecture_annoncee_at ? 'Renvoyer l\'email aux membres du conseil' : 'Prévenir par email les membres du conseil qu\'ils peuvent relire ce compte rendu'}>
+                  {annonceEnCours === b.id ? 'Envoi en cours…' : b.relecture_annoncee_at ? (
+                    <>
+                      <span className="btn-annonce-ligne">✓ Relecture annoncée {dateHeureFr(b.relecture_annoncee_at)}</span>
+                      <span className="btn-annonce-detail">
+                        {b.relecture_par_nom ? `par ${b.relecture_par_prenom?.[0] ?? ''}. ${b.relecture_par_nom}` : ''}
+                        {Number(b.relecture_nb_envois) > 1 ? ` · ${b.relecture_nb_envois} envois` : ''} · renvoyer
+                      </span>
+                    </>
+                  ) : '✉ Annoncer la relecture au conseil'}
+                </button>
+              )}
               {prive ? (
                 <button className="btn-primary btn-sm" onClick={() => confirm('Publier ce texte ? Il sera visible par tous les résidents connectés, et les abonnés recevront un email les prévenant.') && act(() => api.patch(`/bulletins/${b.id}/publier`))}>
                   Publier pour les résidents
@@ -320,7 +352,7 @@ export default function ComptesRendus() {
                   Repasser en privé
                 </button>
               )}
-              {(user.role === 'admin' || Number(b.auteur_id) === Number(user.id)) && (
+              {peutModifier && (
                 <button className="btn-secondary btn-sm" onClick={() => setEdit(b.id)}>{local ? 'Reprendre la modification' : 'Modifier'}</button>
               )}
               {(user.role === 'admin' || (prive && Number(b.auteur_id) === Number(user.id))) && (

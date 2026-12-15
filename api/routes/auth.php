@@ -89,13 +89,15 @@ if ($method === 'PATCH' && $action === 'preferences') {
     $user = auth_required();
     $body = get_body();
     $pdo  = db();
-    $stmt = $pdo->prepare('UPDATE users SET notif_bulletins = ?, notif_annonces = ?, notif_travaux = ? WHERE id = ?');
-    $stmt->execute([
-        isset($body['notif_bulletins']) ? (int)$body['notif_bulletins'] : 0,
-        isset($body['notif_annonces'])  ? (int)$body['notif_annonces']  : 0,
-        isset($body['notif_travaux'])   ? (int)$body['notif_travaux']   : 0,
-        $user['id'],
-    ]);
+    // Seuls les réglages envoyés sont modifiés.
+    $set = []; $params = [];
+    foreach (['notif_bulletins', 'notif_annonces', 'notif_travaux', 'notif_relecture'] as $k) {
+        if (array_key_exists($k, $body)) { $set[] = "$k = ?"; $params[] = $body[$k] ? 1 : 0; }
+    }
+    if ($set) {
+        $params[] = $user['id'];
+        $pdo->prepare('UPDATE users SET ' . implode(', ', $set) . ' WHERE id = ?')->execute($params);
+    }
     json_response(['message' => 'Préférences mises à jour']);
 }
 
@@ -103,7 +105,7 @@ if ($method === 'PATCH' && $action === 'preferences') {
 if ($method === 'GET' && $action === 'preferences') {
     $user = auth_required();
     $pdo  = db();
-    $stmt = $pdo->prepare('SELECT notif_bulletins, notif_annonces, notif_travaux FROM users WHERE id = ?');
+    $stmt = $pdo->prepare('SELECT notif_bulletins, notif_annonces, notif_travaux, notif_relecture FROM users WHERE id = ?');
     $stmt->execute([$user['id']]);
     json_response($stmt->fetch());
 }

@@ -4,17 +4,19 @@ import api from '../api/client';
 
 export default function MonCompte() {
   const { user } = useAuth();
-  const [prefs, setPrefs] = useState({ notif_bulletins: false, notif_annonces: false, notif_travaux: true });
+  const [prefs, setPrefs] = useState({ notif_bulletins: false, notif_annonces: false, notif_travaux: true, notif_relecture: true });
   const suitTravaux = !!user?.acces_travaux;
+  const membreCS = ['admin', 'conseil_syndical'].includes(user?.role);
   const [saved, setSaved] = useState(false);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
     api.get('/auth/preferences').then(r => {
       setPrefs({
-        notif_bulletins: !!r.data.notif_bulletins,
-        notif_annonces:  !!r.data.notif_annonces,
+        notif_bulletins: !!Number(r.data.notif_bulletins),
+        notif_annonces:  !!Number(r.data.notif_annonces),
         notif_travaux:   r.data.notif_travaux === undefined ? true : !!Number(r.data.notif_travaux),
+        notif_relecture: r.data.notif_relecture === undefined ? true : !!Number(r.data.notif_relecture),
       });
     }).finally(() => setLoading(false));
   }, []);
@@ -97,6 +99,19 @@ export default function MonCompte() {
                     </div>
                     <div className={`toggle ${prefs.notif_travaux ? 'toggle--on' : ''}`}
                       onClick={() => setPrefs({ ...prefs, notif_travaux: !prefs.notif_travaux })}>
+                      <div className="toggle-thumb" />
+                    </div>
+                  </label>
+                )}
+
+                {membreCS && (
+                  <label className="notif-toggle">
+                    <div className="notif-info">
+                      <span className="notif-title">📝 Comptes rendus à relire</span>
+                      <span className="notif-desc">Quand un compte rendu privé est prêt à être relu par le conseil syndical</span>
+                    </div>
+                    <div className={`toggle ${prefs.notif_relecture ? 'toggle--on' : ''}`}
+                      onClick={() => setPrefs({ ...prefs, notif_relecture: !prefs.notif_relecture })}>
                       <div className="toggle-thumb" />
                     </div>
                   </label>
